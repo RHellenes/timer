@@ -30,6 +30,22 @@ export function chooseSettingsState({ currentState, currentConfig, nextConfig })
     : createReadyState(nextConfig);
 }
 
+export async function registerServiceWorker(navigatorValue = globalThis.navigator) {
+  try {
+    const register = navigatorValue?.serviceWorker?.register;
+    if (typeof register !== 'function') {
+      return { available: false };
+    }
+    const registration = await register.call(navigatorValue.serviceWorker, '/service-worker.js');
+    return { available: true, registration };
+  } catch (error) {
+    return {
+      available: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 const STORAGE_KEYS = Object.freeze({
   config: 'interval-timer:v1:config',
   runtime: 'interval-timer:v1:runtime',
@@ -423,4 +439,5 @@ function boot() {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   boot();
+  void registerServiceWorker(window.navigator);
 }
