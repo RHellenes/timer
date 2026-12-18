@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/interval-timer/timer-link.schema.json",
+  "title": "Interval timer link configuration",
+  "description": "Configuration object validated before serializing an interval timer URL.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["work", "rest", "rounds"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "default": "Timer"
+    },
+    "work": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400,
+      "default": 45
+    },
+    "rest": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400,
+      "default": 15
+    },
+    "rounds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "default": 8
+    },
+    "workLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "default": "Work"
+    },
+    "restLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "default": "Rest"
+    },
+    "theme": {
+      "type": "string",
+      "enum": ["system", "light", "dark"],
+      "default": "system"
+    }
+  }
+}
