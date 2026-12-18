@@ -222,7 +222,8 @@ export function createPlatformEffects({
         if (typeof sentinel?.addEventListener === 'function') {
           sentinel.addEventListener('release', wakeLockReleaseListener);
         }
-        if (!wakeLockWanted) {
+        if (!wakeLockWanted || documentObject.visibilityState === 'hidden') {
+          if (documentObject.visibilityState === 'hidden') wakeLockHidden = true;
           await releaseWakeLock();
           return { active: false, available: true };
         }

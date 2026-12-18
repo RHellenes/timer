@@ -305,6 +305,41 @@ test('reacquires once after hiding and becoming visible again', async () => {
   assert.equal(requests, 2);
 });
 
+test('releases a wake-lock sentinel that resolves after hiding, then reacquires once when visible', async () => {
+  let requests = 0;
+  let releases = 0;
+  let resolveFirstRequest;
+  const firstRequest = new Promise((resolve) => {
+    resolveFirstRequest = resolve;
+  });
+  const document = createDocument();
+  const lateSentinel = {
+    addEventListener() {},
+    removeEventListener() {},
+    async release() { releases += 1; },
+  };
+  const wakeLock = {
+    request() {
+      requests += 1;
+      return requests === 1 ? firstRequest : Promise.resolve({ async release() { releases += 1; } });
+    },
+  };
+  const effects = createPlatformEffects({ window: {}, document, navigator: { wakeLock } });
+
+  const pending = effects.setWakeLockActive({ enabled: true, running: true });
+  document.visibilityState = 'hidden';
+  document.dispatch('visibilitychange');
+  resolveFirstRequest(lateSentinel);
+  await pending;
+  assert.equal(releases, 1);
+
+  document.visibilityState = 'visible';
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  assert.equal(requests, 2);
+  assert.equal(releases, 1);
+});
+
 test('classifies one coalesced completion signal after missed boundaries', () => {
   const before = { status: 'running', phase: 'work', round: 1 };
   const after = { status: 'complete', phase: 'complete', round: 3 };
