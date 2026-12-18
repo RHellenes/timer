@@ -8,7 +8,7 @@
   --surface-soft: #e9e9e7;
   --surface-strong: #1a1a1a;
   --control-text: #f8f8f6;
-  --coral: #ff5548;
+  --coral: #a92e27;
   --backdrop: rgb(10 10 10 / 36%);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -27,6 +27,7 @@
   --surface-soft: #242422;
   --surface-strong: #f1f1ef;
   --control-text: #161616;
+  --coral: #ff766b;
   --backdrop: rgb(0 0 0 / 60%);
 }
 
@@ -41,6 +42,7 @@
     --surface-soft: #242422;
     --surface-strong: #f1f1ef;
     --control-text: #161616;
+    --coral: #ff766b;
     --backdrop: rgb(0 0 0 / 60%);
   }
 }

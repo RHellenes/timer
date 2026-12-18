@@ -26,6 +26,12 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   wakeLock: true,
 });
 
+export function chooseSettingsState({ currentState, currentConfig, nextConfig }) {
+  return timerConfigFingerprint(currentConfig) === timerConfigFingerprint(nextConfig)
+    ? currentState
+    : createReadyState(nextConfig);
+}
+
 const STORAGE_KEYS = Object.freeze({
   config: 'interval-timer:v1:config',
   runtime: 'interval-timer:v1:runtime',
@@ -292,8 +298,13 @@ function boot() {
       notifications: field('#setting-notifications').checked,
       wakeLock: field('#setting-wake-lock').checked,
     };
+    const previousConfig = config;
     config = normalized.config;
-    state = createReadyState(config);
+    state = chooseSettingsState({
+      currentState: state,
+      currentConfig: previousConfig,
+      nextConfig: config,
+    });
     const url = new URL(window.location.href);
     url.search = serializeTimerConfig(config);
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);

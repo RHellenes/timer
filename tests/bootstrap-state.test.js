@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DEFAULT_CONFIG, parseTimerSearch, timerConfigFingerprint } from '../dist/src/timer-config.js';
-import { createReadyState, reconcileTimer, startTimer } from '../dist/src/timer-engine.js';
+import { createReadyState, pauseTimer, reconcileTimer, startTimer } from '../dist/src/timer-engine.js';
 import { chooseBootstrapState } from '../dist/src/bootstrap-state.js';
 
 const savedConfig = {
@@ -132,6 +132,38 @@ test('does not restore runtime whose persisted fingerprint differs from its save
     parsedSearch,
     savedConfig: JSON.stringify(savedConfig),
     savedState: JSON.stringify({ configFingerprint: timerConfigFingerprint({ ...savedConfig, work: 99 }), state: savedState }),
+    now: 2_000,
+  });
+
+  assert.equal(result.source, 'defaults');
+  assert.deepEqual(result.state, createReadyState(DEFAULT_CONFIG));
+});
+
+test('rejects a running state whose deadline is equal to its phase start', () => {
+  const parsedSearch = parseTimerSearch('');
+  const running = startTimer(createReadyState(savedConfig), 1_000);
+  const impossible = { ...running, deadline: running.phaseStartedAt };
+
+  const result = chooseBootstrapState({
+    parsedSearch,
+    savedConfig: JSON.stringify(savedConfig),
+    savedState: runtime(savedConfig, impossible),
+    now: 2_000,
+  });
+
+  assert.equal(result.source, 'defaults');
+  assert.deepEqual(result.state, createReadyState(DEFAULT_CONFIG));
+});
+
+test('rejects paused state with more remaining time than its phase duration', () => {
+  const parsedSearch = parseTimerSearch('');
+  const paused = pauseTimer(startTimer(createReadyState(savedConfig), 1_000), 2_000);
+  const impossible = { ...paused, pausedRemainingMs: savedConfig.work * 1000 + 1 };
+
+  const result = chooseBootstrapState({
+    parsedSearch,
+    savedConfig: JSON.stringify(savedConfig),
+    savedState: runtime(savedConfig, impossible),
     now: 2_000,
   });
 
