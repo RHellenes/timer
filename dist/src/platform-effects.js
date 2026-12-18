@@ -56,6 +56,9 @@ export function createPlatformEffects({
   let wakeLockSentinel = null;
   let wakeLockRequest = null;
   let wakeLockWanted = false;
+  let wakeLockHidden = documentObject.visibilityState === 'hidden';
+  let wakeLockBlocked = false;
+  let wakeLockLastResult = null;
   let wakeLockReleaseListener = null;
   let notificationPermission = null;
 
@@ -194,7 +197,10 @@ export function createPlatformEffects({
   async function requestWakeLock() {
     const wakeLock = navigatorObject.wakeLock;
     if (!wakeLock || typeof wakeLock.request !== 'function') {
-      return { active: false, available: false };
+      const result = { active: false, available: false };
+      wakeLockBlocked = true;
+      wakeLockLastResult = result;
+      return result;
     }
     if (wakeLockSentinel) {
       return { active: true, available: true };
@@ -210,9 +216,8 @@ export function createPlatformEffects({
           if (wakeLockSentinel !== sentinel) return;
           wakeLockSentinel = null;
           wakeLockReleaseListener = null;
-          if (wakeLockWanted && documentObject.visibilityState !== 'hidden') {
-            void requestWakeLock();
-          }
+          wakeLockBlocked = true;
+          wakeLockLastResult = { active: false, available: true };
         };
         if (typeof sentinel?.addEventListener === 'function') {
           sentinel.addEventListener('release', wakeLockReleaseListener);
@@ -223,7 +228,12 @@ export function createPlatformEffects({
         }
         return { active: true, available: true };
       })
-      .catch((error) => ({ active: false, available: false, error: errorMessage(error) }))
+      .catch((error) => {
+        const result = { active: false, available: false, error: errorMessage(error) };
+        wakeLockBlocked = true;
+        wakeLockLastResult = result;
+        return result;
+      })
       .finally(() => {
         wakeLockRequest = null;
       });
@@ -231,18 +241,45 @@ export function createPlatformEffects({
   }
 
   async function setWakeLockActive({ enabled = false, running = false } = {}) {
-    const shouldBeActive = Boolean(enabled && running && documentObject.visibilityState !== 'hidden');
-    wakeLockWanted = shouldBeActive;
-    if (!shouldBeActive) {
+    const shouldBeWanted = Boolean(enabled && running);
+    if (!shouldBeWanted) {
+      wakeLockWanted = false;
+      wakeLockHidden = false;
+      wakeLockBlocked = false;
+      wakeLockLastResult = null;
       await releaseWakeLock();
       return { active: false, available: Boolean(navigatorObject.wakeLock) };
+    }
+    const wasWanted = wakeLockWanted;
+    wakeLockWanted = true;
+    if (documentObject.visibilityState === 'hidden') {
+      wakeLockHidden = true;
+      await releaseWakeLock();
+      return { active: false, available: Boolean(navigatorObject.wakeLock) };
+    }
+    const becameVisible = wakeLockHidden;
+    wakeLockHidden = false;
+    if (!wasWanted || becameVisible) {
+      wakeLockBlocked = false;
+      wakeLockLastResult = null;
+    }
+    if (wakeLockBlocked) {
+      return wakeLockLastResult ?? { active: false, available: false };
     }
     return requestWakeLock();
   }
 
   const handleVisibilityChange = () => {
     if (documentObject.visibilityState === 'hidden') {
-      void setWakeLockActive({ enabled: false, running: false });
+      wakeLockHidden = wakeLockWanted;
+      if (wakeLockWanted) void releaseWakeLock();
+      return;
+    }
+    if (wakeLockWanted) {
+      wakeLockHidden = false;
+      wakeLockBlocked = false;
+      wakeLockLastResult = null;
+      void requestWakeLock();
     }
   };
   if (typeof documentObject.addEventListener === 'function') {
@@ -251,6 +288,9 @@ export function createPlatformEffects({
 
   async function dispose() {
     wakeLockWanted = false;
+    wakeLockHidden = false;
+    wakeLockBlocked = false;
+    wakeLockLastResult = null;
     await releaseWakeLock();
     if (typeof documentObject.removeEventListener === 'function') {
       documentObject.removeEventListener('visibilitychange', handleVisibilityChange);

@@ -240,6 +240,71 @@ test('rejected wake-lock requests are contained as unavailable', async () => {
   });
 });
 
+test('does not retry an identical active wake-lock request after rejection', async () => {
+  let requests = 0;
+  const effects = createPlatformEffects({
+    window: {},
+    document: createDocument(),
+    navigator: { wakeLock: { async request() { requests += 1; throw new Error('wake lock blocked'); } } },
+  });
+
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  assert.equal(requests, 1);
+});
+
+test('does not immediately retry when the browser releases a sentinel', async () => {
+  let requests = 0;
+  let releaseListener;
+  const sentinel = {
+    addEventListener(type, listener) {
+      if (type === 'release') releaseListener = listener;
+    },
+    removeEventListener() {},
+    async release() {},
+  };
+  const effects = createPlatformEffects({
+    window: {},
+    document: createDocument(),
+    navigator: { wakeLock: { async request() { requests += 1; return sentinel; } } },
+  });
+
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  releaseListener();
+  await Promise.resolve();
+  assert.equal(requests, 1);
+});
+
+test('reacquires once after hiding and becoming visible again', async () => {
+  let requests = 0;
+  let releases = 0;
+  const document = createDocument();
+  const effects = createPlatformEffects({
+    window: {},
+    document,
+    navigator: {
+      wakeLock: {
+        async request() {
+          requests += 1;
+          return { async release() { releases += 1; } };
+        },
+      },
+    },
+  });
+
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  document.visibilityState = 'hidden';
+  document.dispatch('visibilitychange');
+  await Promise.resolve();
+  assert.equal(releases, 1);
+
+  document.visibilityState = 'visible';
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  await effects.setWakeLockActive({ enabled: true, running: true });
+  assert.equal(requests, 2);
+});
+
 test('classifies one coalesced completion signal after missed boundaries', () => {
   const before = { status: 'running', phase: 'work', round: 1 };
   const after = { status: 'complete', phase: 'complete', round: 3 };
