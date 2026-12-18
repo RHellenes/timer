@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f3f3f1">
+    <title>Timer</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <h1 id="timer-name">Timer</h1>
+        <button class="icon-button" id="settings-button" type="button" aria-label="Open settings" aria-haspopup="dialog">
+          <span aria-hidden="true">⚙</span>
+        </button>
+      </header>
+
+      <main class="timer-main" id="timer-main">
+        <section class="timer-status" aria-labelledby="phase-label">
+          <p class="phase-label" id="phase-label">WORK</p>
+          <p class="countdown" id="countdown" role="timer" aria-live="off">00:45</p>
+          <progress id="phase-progress" max="45000" value="0" aria-label="Phase progress">0%</progress>
+
+          <div class="session-meta" aria-label="Session details">
+            <span id="round-meta">ROUND 1 / 8</span>
+            <span id="work-meta">WORK 45 s</span>
+            <span id="rest-meta">REST 15 s</span>
+          </div>
+        </section>
+
+        <section class="path-section" aria-labelledby="session-path-heading">
+          <div class="section-heading">
+            <h2 id="session-path-heading">Session path</h2>
+            <span id="path-summary">Current interval</span>
+          </div>
+          <ol class="session-path" id="session-path" aria-label="Session path"></ol>
+        </section>
+
+        <div class="notice-stack" aria-live="polite">
+          <p class="notice" id="invalid-link-notice" hidden></p>
+          <p class="notice" id="offline-notice" hidden>You are offline. The timer remains available on this device.</p>
+        </div>
+        <p class="sr-only" id="phase-announcement" aria-live="polite"></p>
+      </main>
+
+      <footer class="controls" aria-label="Timer controls">
+        <button class="primary-button" id="primary-action" type="button">Start</button>
+        <div class="secondary-controls">
+          <button class="secondary-button" id="skip-action" type="button" disabled>
+            <span aria-hidden="true">▶▶</span><span>Skip</span>
+          </button>
+          <span class="control-divider" aria-hidden="true"></span>
+          <button class="secondary-button" id="reset-action" type="button">
+            <span aria-hidden="true">↻</span><span>Reset</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
+      <form id="settings-form" method="dialog">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">Timer settings</p>
+            <h2 id="settings-title">Configure timer</h2>
+          </div>
+          <button class="icon-button" id="close-settings" type="button" aria-label="Close settings">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+
+        <fieldset>
+          <legend>Timer</legend>
+          <label for="setting-name">Name</label>
+          <input id="setting-name" name="name" type="text" maxlength="60" required>
+
+          <div class="field-grid">
+            <div>
+              <label for="setting-work">Work seconds</label>
+              <input id="setting-work" name="work" type="number" min="1" max="86400" step="1" required>
+            </div>
+            <div>
+              <label for="setting-rest">Rest seconds</label>
+              <input id="setting-rest" name="rest" type="number" min="0" max="86400" step="1" required>
+            </div>
+            <div>
+              <label for="setting-rounds">Rounds</label>
+              <input id="setting-rounds" name="rounds" type="number" min="1" max="99" step="1" required>
+            </div>
+          </div>
+
+          <label for="setting-work-label">Work label</label>
+          <input id="setting-work-label" name="workLabel" type="text" maxlength="24" required>
+          <label for="setting-rest-label">Rest label</label>
+          <input id="setting-rest-label" name="restLabel" type="text" maxlength="24" required>
+          <label for="setting-theme">Colour mode</label>
+          <select id="setting-theme" name="theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </fieldset>
+
+        <fieldset>
+          <legend>Device preferences</legend>
+          <label class="switch-row" for="setting-sound">
+            <span><strong>Sound</strong><small>Play a tone at phase changes.</small></span>
+            <input id="setting-sound" name="sound" type="checkbox">
+          </label>
+          <label class="switch-row" for="setting-vibration">
+            <span><strong>Vibration</strong><small>Vibrate when a phase changes.</small></span>
+            <input id="setting-vibration" name="vibration" type="checkbox">
+          </label>
+          <label class="switch-row" for="setting-notifications">
+            <span><strong>Notifications</strong><small>Exact delivery after screen lock is not guaranteed.</small></span>
+            <input id="setting-notifications" name="notifications" type="checkbox">
+          </label>
+          <label class="switch-row" for="setting-wake-lock">
+            <span><strong>Keep screen awake</strong><small>Request wake lock while the timer runs.</small></span>
+            <input id="setting-wake-lock" name="wakeLock" type="checkbox">
+          </label>
+        </fieldset>
+
+        <p class="form-error" id="settings-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="secondary-button dialog-cancel" id="cancel-settings" type="button">Cancel</button>
+          <button class="primary-button" type="submit">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
