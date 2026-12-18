@@ -170,3 +170,28 @@ test('rejects paused state with more remaining time than its phase duration', ()
   assert.equal(result.source, 'defaults');
   assert.deepEqual(result.state, createReadyState(DEFAULT_CONFIG));
 });
+
+for (const status of ['running', 'paused']) {
+  test(`rejects an impossible ${status} final-round rest state`, () => {
+    const base = startTimer(createReadyState(savedConfig), 1_000);
+    const impossible = {
+      ...base,
+      status,
+      phase: 'rest',
+      round: savedConfig.rounds,
+      phaseStartedAt: 2_000,
+      deadline: status === 'running' ? 7_000 : null,
+      pausedRemainingMs: status === 'paused' ? 5_000 : null,
+    };
+
+    const result = chooseBootstrapState({
+      parsedSearch: parseTimerSearch(''),
+      savedConfig: JSON.stringify(savedConfig),
+      savedState: runtime(savedConfig, impossible),
+      now: 2_500,
+    });
+
+    assert.equal(result.source, 'defaults');
+    assert.deepEqual(result.state, createReadyState(DEFAULT_CONFIG));
+  });
+}

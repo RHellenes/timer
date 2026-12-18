@@ -52,6 +52,7 @@ function isValidState(state, config) {
   if (state.status === 'running') {
     if ((state.phase !== 'work' && state.phase !== 'rest')
       || state.phase === 'rest' && config.rest === 0
+      || state.phase === 'rest' && state.round >= config.rounds
       || !isFiniteNumber(state.phaseStartedAt)
       || !isFiniteNumber(state.deadline)
       || state.deadline <= state.phaseStartedAt
@@ -64,6 +65,7 @@ function isValidState(state, config) {
   if (state.status === 'paused') {
     return (state.phase === 'work' || state.phase === 'rest')
       && !(state.phase === 'rest' && config.rest === 0)
+      && !(state.phase === 'rest' && state.round >= config.rounds)
       && isFiniteNumber(state.phaseStartedAt)
       && state.deadline === null
       && isFiniteNumber(state.pausedRemainingMs)

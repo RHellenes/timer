@@ -30,6 +30,40 @@ export function chooseSettingsState({ currentState, currentConfig, nextConfig })
     : createReadyState(nextConfig);
 }
 
+export function detectPlatformCapabilities({ windowValue = {}, navigatorValue = {} } = {}) {
+  const AudioContext = windowValue.AudioContext ?? windowValue.webkitAudioContext;
+  return Object.freeze({
+    sound: typeof AudioContext === 'function',
+    vibration: typeof navigatorValue.vibrate === 'function',
+    notifications: Boolean(
+      windowValue.Notification
+      && typeof windowValue.Notification.requestPermission === 'function'
+      && navigatorValue.serviceWorker,
+    ),
+    wakeLock: typeof navigatorValue.wakeLock?.request === 'function',
+  });
+}
+
+export function phaseAnnouncementKey(state) {
+  if (state?.status === 'complete' || state?.phase === 'complete') {
+    return 'complete';
+  }
+  return `${state?.phase}:${state?.round}`;
+}
+
+export function resolveThemeColor(theme, systemPrefersDark = false) {
+  return theme === 'dark' || (theme === 'system' && systemPrefersDark)
+    ? '#111111'
+    : '#f3f3f1';
+}
+
+export function sessionPathRenderKey(config, state) {
+  const position = state?.status === 'complete' || state?.phase === 'complete'
+    ? 'complete'
+    : `${state?.phase}:${state?.round}`;
+  return `${timerConfigFingerprint(config)}|${position}`;
+}
+
 export async function registerServiceWorker(navigatorValue = globalThis.navigator) {
   try {
     const register = navigatorValue?.serviceWorker?.register;
@@ -140,8 +174,13 @@ function boot() {
   });
   let config = { ...bootstrap.config };
   let state = bootstrap.state;
-  let lastRenderedPhase = null;
+  let lastRenderedPhase = phaseAnnouncementKey(state);
   let lastRenderedState = state;
+  let lastSessionPathKey = null;
+  const capabilities = detectPlatformCapabilities({ windowValue: window, navigatorValue: window.navigator });
+  const systemColourScheme = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
   const platformEffects = createPlatformEffects({
     window,
     document,
@@ -173,6 +212,19 @@ function boot() {
   const settingsError = document.querySelector('#settings-error');
   const field = (id) => document.querySelector(id);
 
+  for (const [capability, supported] of Object.entries(capabilities)) {
+    const control = field(`#setting-${capability === 'wakeLock' ? 'wake-lock' : capability}`);
+    const row = document.querySelector(`[data-capability="${capability}"]`);
+    if (control) {
+      control.disabled = !supported;
+      control.setAttribute('aria-disabled', String(!supported));
+    }
+    if (row && !supported) {
+      row.classList.add('unsupported');
+      row.title = 'Not supported by this browser';
+    }
+  }
+
   function persist() {
     storageWrite(storage, STORAGE_KEYS.config, JSON.stringify(config));
     storageWrite(storage, STORAGE_KEYS.runtime, JSON.stringify({
@@ -186,7 +238,7 @@ function boot() {
     root.dataset.theme = theme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) {
-      themeColor.content = theme === 'dark' ? '#111111' : '#f3f3f1';
+      themeColor.content = resolveThemeColor(theme, systemColourScheme?.matches === true);
     }
   }
 
@@ -211,6 +263,11 @@ function boot() {
   }
 
   function renderPath() {
+    const renderKey = sessionPathRenderKey(config, state);
+    if (renderKey === lastSessionPathKey) {
+      return;
+    }
+    lastSessionPathKey = renderKey;
     sessionPath.replaceChildren();
     for (const row of buildSessionPath(config, state, 2)) {
       const item = document.createElement('li');
@@ -242,7 +299,7 @@ function boot() {
     const duration = phaseDurationMilliseconds(config, state);
     const progress = state.status === 'complete' ? duration : Math.min(duration, Math.max(0, duration - remaining));
     const label = phaseLabel(config, state);
-    const statusKey = `${state.status}:${state.phase}:${state.round}`;
+    const statusKey = phaseAnnouncementKey(state);
 
     timerName.textContent = config.name;
     phaseLabelElement.textContent = label.toUpperCase();
@@ -304,10 +361,10 @@ function boot() {
     field('#setting-work-label').value = config.workLabel;
     field('#setting-rest-label').value = config.restLabel;
     field('#setting-theme').value = config.theme;
-    field('#setting-sound').checked = preferences.sound;
-    field('#setting-vibration').checked = preferences.vibration;
-    field('#setting-notifications').checked = preferences.notifications;
-    field('#setting-wake-lock').checked = preferences.wakeLock;
+    field('#setting-sound').checked = capabilities.sound && preferences.sound;
+    field('#setting-vibration').checked = capabilities.vibration && preferences.vibration;
+    field('#setting-notifications').checked = capabilities.notifications && preferences.notifications;
+    field('#setting-wake-lock').checked = capabilities.wakeLock && preferences.wakeLock;
     settingsError.hidden = true;
     settingsError.textContent = '';
   }
@@ -411,6 +468,14 @@ function boot() {
   window.addEventListener('online', updateOfflineNotice);
   window.addEventListener('offline', updateOfflineNotice);
   window.addEventListener('pageshow', () => render());
+  const handleSystemColourChange = () => {
+    if (config.theme === 'system') setTheme('system');
+  };
+  if (typeof systemColourScheme?.addEventListener === 'function') {
+    systemColourScheme.addEventListener('change', handleSystemColourChange);
+  } else if (typeof systemColourScheme?.addListener === 'function') {
+    systemColourScheme.addListener(handleSystemColourChange);
+  }
   document.addEventListener('visibilitychange', () => render());
   window.addEventListener('storage', (event) => {
     if (![STORAGE_KEYS.config, STORAGE_KEYS.runtime, STORAGE_KEYS.preferences].includes(event.key)) {

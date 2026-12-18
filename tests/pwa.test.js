@@ -335,3 +335,56 @@ test('notification clicks open the timer root when no timer window is open', asy
 
   assert.equal(openedUrl, '/');
 });
+
+test('notification clicks focus an index client and preserve its query', async () => {
+  let focused = 0;
+  let opened = 0;
+  const indexTimer = {
+    url: 'https://timer.example/index.html?work=20&rounds=5',
+    async focus() {
+      focused += 1;
+      return this;
+    },
+  };
+  const listeners = await evaluateServiceWorker({
+    caches: {},
+    clients: {
+      async matchAll() { return [indexTimer]; },
+      async openWindow() { opened += 1; },
+    },
+    fetchImpl: async () => {},
+  });
+
+  await dispatchExtendable(listeners.get('notificationclick'), {
+    notification: { close() {} },
+  });
+
+  assert.equal(focused, 1);
+  assert.equal(opened, 0);
+  assert.equal(indexTimer.url, 'https://timer.example/index.html?work=20&rounds=5');
+});
+
+test('notification clicks continue to another timer client after focus fails', async () => {
+  const focusCalls = [];
+  let opened = 0;
+  const listeners = await evaluateServiceWorker({
+    caches: {},
+    clients: {
+      async matchAll() {
+        return [
+          { url: 'https://timer.example/?work=10', async focus() { focusCalls.push('first'); throw new Error('gone'); } },
+          { url: 'https://timer.example/index.html?work=20', async focus() { focusCalls.push('second'); return this; } },
+        ];
+      },
+      async openWindow() { opened += 1; },
+    },
+    fetchImpl: async () => {},
+  });
+
+  await dispatchExtendable(listeners.get('notificationclick'), {
+    notification: { close() {} },
+  });
+
+  assert.deepEqual(focusCalls, ['first', 'second']);
+  assert.equal(opened, 0);
+});

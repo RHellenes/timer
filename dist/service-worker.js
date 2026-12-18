@@ -108,13 +108,20 @@ self.addEventListener('notificationclick', (event) => {
       } catch {
         continue;
       }
+      let scopePath = '/';
+      try {
+        scopePath = new URL(self.registration.scope).pathname;
+      } catch {
+        // The registered root scope is the safe fallback.
+      }
+      const scopeIndexPath = `${scopePath.endsWith('/') ? scopePath : `${scopePath}/`}index.html`;
       if (clientUrl.origin === self.location.origin
-        && clientUrl.pathname === '/'
+        && (clientUrl.pathname === scopePath || clientUrl.pathname === scopeIndexPath)
         && typeof client.focus === 'function') {
         try {
           return await client.focus();
         } catch {
-          break;
+          continue;
         }
       }
     }

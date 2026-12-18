@@ -108,19 +108,19 @@
 
         <fieldset>
           <legend>Device preferences</legend>
-          <label class="switch-row" for="setting-sound">
+          <label class="switch-row" for="setting-sound" data-capability="sound">
             <span><strong>Sound</strong><small>Play a tone at phase changes.</small></span>
             <input id="setting-sound" name="sound" type="checkbox">
           </label>
-          <label class="switch-row" for="setting-vibration">
+          <label class="switch-row" for="setting-vibration" data-capability="vibration">
             <span><strong>Vibration</strong><small>Vibrate when a phase changes.</small></span>
             <input id="setting-vibration" name="vibration" type="checkbox">
           </label>
-          <label class="switch-row" for="setting-notifications">
+          <label class="switch-row" for="setting-notifications" data-capability="notifications">
             <span><strong>Notifications</strong><small>Exact delivery while the screen is locked is not guaranteed.</small></span>
             <input id="setting-notifications" name="notifications" type="checkbox">
           </label>
-          <label class="switch-row" for="setting-wake-lock">
+          <label class="switch-row" for="setting-wake-lock" data-capability="wakeLock">
             <span><strong>Keep screen awake</strong><small>Request wake lock while the timer runs.</small></span>
             <input id="setting-wake-lock" name="wakeLock" type="checkbox">
           </label>
