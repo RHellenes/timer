@@ -18,13 +18,11 @@ import {
 } from './timer-engine.js';
 import { buildSessionPath } from './timeline.js';
 import { chooseBootstrapState } from './bootstrap-state.js';
-
-export const DEFAULT_PREFERENCES = Object.freeze({
-  sound: true,
-  vibration: true,
-  notifications: false,
-  wakeLock: true,
-});
+import {
+  createPlatformEffects,
+  DEFAULT_EFFECT_PREFERENCES,
+  phaseSignalForTransition,
+} from './platform-effects.js';
 
 export function chooseSettingsState({ currentState, currentConfig, nextConfig }) {
   return timerConfigFingerprint(currentConfig) === timerConfigFingerprint(nextConfig)
@@ -57,22 +55,22 @@ function storageWrite(storage, key, value) {
 function readPreferences(storage) {
   const raw = storageRead(storage, STORAGE_KEYS.preferences);
   if (raw === null) {
-    return { ...DEFAULT_PREFERENCES };
+    return { ...DEFAULT_EFFECT_PREFERENCES };
   }
 
   try {
     const parsed = JSON.parse(raw);
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { ...DEFAULT_PREFERENCES };
+      return { ...DEFAULT_EFFECT_PREFERENCES };
     }
     return Object.fromEntries(
-      Object.keys(DEFAULT_PREFERENCES).map((key) => [
+      Object.keys(DEFAULT_EFFECT_PREFERENCES).map((key) => [
         key,
-        typeof parsed[key] === 'boolean' ? parsed[key] : DEFAULT_PREFERENCES[key],
+        typeof parsed[key] === 'boolean' ? parsed[key] : DEFAULT_EFFECT_PREFERENCES[key],
       ]),
     );
   } catch {
-    return { ...DEFAULT_PREFERENCES };
+    return { ...DEFAULT_EFFECT_PREFERENCES };
   }
 }
 
@@ -127,6 +125,13 @@ function boot() {
   let config = { ...bootstrap.config };
   let state = bootstrap.state;
   let lastRenderedPhase = null;
+  let lastRenderedState = state;
+  const platformEffects = createPlatformEffects({
+    window,
+    document,
+    navigator: window.navigator,
+    serviceWorkerReady: window.navigator?.serviceWorker?.ready,
+  });
 
   const root = document.documentElement;
   const timerName = document.querySelector('#timer-name');
@@ -255,6 +260,23 @@ function boot() {
         : `${label}, round ${state.round}.`;
     }
     lastRenderedPhase = statusKey;
+    const phaseSignal = phaseSignalForTransition(lastRenderedState, state);
+    if (phaseSignal) {
+      const phase = phaseSignal.kind === 'complete' ? 'complete' : phaseSignal.phase;
+      void platformEffects.signalPhase({ phase, preferences });
+      if (preferences.notifications) {
+        void platformEffects.showPhaseNotification({
+          phase,
+          round: state.round,
+          label: phase === 'complete' ? 'Complete' : phase === 'rest' ? config.restLabel : config.workLabel,
+        });
+      }
+    }
+    lastRenderedState = state;
+    void platformEffects.setWakeLockActive({
+      enabled: preferences.wakeLock,
+      running: state.status === 'running',
+    });
     document.title = `${config.name} | Interval timer`;
   }
 
@@ -274,7 +296,7 @@ function boot() {
     settingsError.textContent = '';
   }
 
-  function saveSettings() {
+  async function saveSettings() {
     const formData = new FormData(settingsForm);
     const candidate = {
       name: formData.get('name'),
@@ -292,12 +314,26 @@ function boot() {
       return false;
     }
 
-    preferences = {
+    const nextPreferences = {
       sound: field('#setting-sound').checked,
       vibration: field('#setting-vibration').checked,
       notifications: field('#setting-notifications').checked,
       wakeLock: field('#setting-wake-lock').checked,
     };
+    if (nextPreferences.notifications) {
+      const permission = await platformEffects.requestNotificationPermission();
+      if (!permission.granted) {
+        field('#setting-notifications').checked = false;
+        preferences = { ...preferences, notifications: false };
+        writePreferences(storage, preferences);
+        settingsError.textContent = permission.available === false
+          ? 'Notifications are unavailable on this device.'
+          : 'Notification permission was not granted. Notifications remain off.';
+        settingsError.hidden = false;
+        return false;
+      }
+    }
+    preferences = nextPreferences;
     const previousConfig = config;
     config = normalized.config;
     state = chooseSettingsState({
@@ -317,6 +353,9 @@ function boot() {
 
   primaryAction.addEventListener('click', () => {
     const now = Date.now();
+    if (state.status === 'ready' || state.status === 'paused' || state.status === 'complete') {
+      void platformEffects.unlockAudio();
+    }
     if (state.status === 'ready') {
       state = startTimer(state, now);
     } else if (state.status === 'running') {
@@ -350,7 +389,7 @@ function boot() {
   cancelSettings.addEventListener('click', () => settingsDialog.close());
   settingsForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    saveSettings();
+    void saveSettings();
   });
 
   window.addEventListener('online', updateOfflineNotice);
