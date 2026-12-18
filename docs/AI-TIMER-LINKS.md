@@ -1,6 +1,6 @@
 # Timer links for AI systems
 
-Use this contract when constructing a link for the interval timer. Replace `BASE_URL` with the deployed app URL. The query string configures the timer. It does not grant device permissions or change local sound, vibration, notification, or wake-lock choices.
+Use this contract when constructing a link for the interval timer at `https://timer.hellenes.dev`. The query string configures the timer. It does not grant device permissions or change local sound, vibration, notification, or wake-lock choices.
 
 ## Parameters
 
@@ -28,7 +28,7 @@ No rest follows the final work round. When `rest=0`, the timer has no rest phase
 2. Trim text values using Unicode-aware string trimming. Validate every value against the table. An invalid recognized value falls back to that field's default and produces a non-blocking notice in the app.
 3. Create a `URLSearchParams` object and set fields in this order: `name`, `work`, `rest`, `rounds`, `workLabel`, `restLabel`, `theme`.
 4. Always include `work`, `rest`, and `rounds`. Omit `name`, `workLabel`, and `theme` when they equal their defaults. Omit `restLabel` when it equals `Rest`.
-5. Use `params.toString()` for encoding. It applies URL encoding and represents spaces as `+`. Append the result to `BASE_URL` as `?${params.toString()}`.
+5. Use `params.toString()` for encoding. It applies URL encoding and represents spaces as `+`. Append the result to `https://timer.hellenes.dev` as `?${params.toString()}`.
 
 Use `theme=system` unless the person asks for light or dark mode. Never put sound, vibration, notifications, or keep-screen-awake preferences in the URL.
 
@@ -40,16 +40,16 @@ The browser may suspend a page or audio when the phone locks. Do not claim that 
 
 One shot, five minutes of work:
 
-`BASE_URL?work=300&rest=0&rounds=1`
+`https://timer.hellenes.dev?work=300&rest=0&rounds=1`
 
 Repeated intervals, with the default name and labels:
 
-`BASE_URL?work=45&rest=15&rounds=8`
+`https://timer.hellenes.dev?work=45&rest=15&rounds=8`
 
 Pomodoro, four work periods:
 
-`BASE_URL?work=1500&rest=300&rounds=4`
+`https://timer.hellenes.dev?work=1500&rest=300&rounds=4`
 
 Ten repetitions with no rest phase:
 
-`BASE_URL?work=30&rest=0&rounds=10`
+`https://timer.hellenes.dev?work=30&rest=0&rounds=10`
